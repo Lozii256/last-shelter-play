@@ -1,0 +1,50 @@
+name: Verify public game
+on:
+  push:
+    branches: [verify-pages]
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check live game in Chrome
+        run: |
+          curl --fail --retry 4 -sS https://lozii256.github.io/last-shelter-play/ -o published.html
+          echo '14039e90d0c53defd79667408d1561d4d15e084a3a5c4ff1ee868321df3b88c5  published.html' | sha256sum -c -
+          npm install --no-audit --no-fund --ignore-scripts playwright-core@1.51.1
+          export CHROMIUM=$(which google-chrome)
+          node <<'JS'
+          const {chromium}=require('playwright-core')
+          const assert=require('node:assert/strict')
+          ;(async()=>{
+          const browser=await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
+          for(const width of [1280,390]){
+           const page=await browser.newPage({viewport:{width,height:width===390?844:800},isMobile:width===390,hasTouch:width===390})
+           page.setDefaultTimeout(8000)
+           await page.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(1)})
+           page.on('pageerror',console.error)
+           await page.goto('https://lozii256.github.io/last-shelter-play/')
+           const click=async a=>page.locator('[data-a="'+a+'"]').first().click()
+           const shot=async n=>{console.log(n,await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.title]));await page.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && [...document.images].every(i=>i.complete && i.naturalWidth>0)))}
+           await shot('home')
+           await click('sound');await click('new');await shot('gate')
+           for(let i=0;i<3;i++) await click('admit')
+           await click('rest');await click('wait');await click('room')
+           await shot('room')
+           if(!await page.locator('[data-a=inspect]').count())await page.locator('[data-a^="move:"]').first().click()
+           await click('inspect');await click('search');await click('camera')
+           await click('people');await click('person:1');await click('chat');await click('ask');await click('press')
+           await shot('talk')
+           await click('book');await page.selectOption('#suspect','2')
+           await page.reload();await click('resume');await click('book')
+           assert.equal(await page.inputValue('#suspect'),'2')
+           await click('people');await click('isolated');await click('active')
+           await click('rest');await click('watch')
+           for(let i=0;i<32 && await page.locator('[data-a=wait]').count();i++)await click('wait')
+           assert((await page.innerText('body')).includes('문이 닫힌 뒤'))
+           await shot('end');console.log(width,'complete')
+          }
+          await browser.close()
+          })().catch(e=>{console.error(e);process.exit(1)})
+          JS
