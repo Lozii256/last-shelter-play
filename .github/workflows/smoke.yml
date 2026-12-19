@@ -62,7 +62,7 @@ jobs:
           SITE: https://lozii256.github.io/last-shelter-play/soulbound/
         run: |
           curl -fsS "$SITE" -o game.html
-          echo '7f8b29dde4ebcfb879cf737d4fb2e4afa27d034c5e0a1ff7c92bdd25da73977b  game.html' | sha256sum -c -
+          echo 'ab1858b7d4e7724e3e12989af337ac1968ce6167742684c721e7e50d3ff8d103  game.html' | sha256sum -c -
           npm install --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
           export CHROMIUM=$(which google-chrome)
           node --input-type=module <<'JS'
@@ -76,6 +76,7 @@ jobs:
           await page.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(8)})
           const response=await page.goto(process.env.SITE)
           assert.equal(response.status(),200)
+          assert.match(await page.title(),/v0[.]2[.]1/)
           console.log(page.url(),width,height,await page.title())
           const press=async(action,container='body')=>{
             const target=page.locator(container+' [data-do="'+action+'"]').first()
@@ -115,6 +116,14 @@ jobs:
               }).length}
             })
             if(width===993)assert.equal(placement.height,height)
+            if(width===360){
+              assert.equal(placement.height,height)
+              assert(await page.evaluate(()=>{
+                const court=document.querySelector("#court").getBoundingClientRect()
+                const grid=document.querySelector("#grid").getBoundingClientRect()
+                return grid.left>=court.left && grid.right<=court.right && document.querySelector("footer").scrollHeight<=document.querySelector("footer").clientHeight+1
+              }))
+            }
             assert.equal(placement.bad,0)
             await drawer(false)
             await press('go')
