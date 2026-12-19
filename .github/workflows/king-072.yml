@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     env:
       GAME: https://lozii256.github.io/last-shelter-play/soulbound/v0.7.2-20r/
-      EXPECT: 9f57e9ec23aed48b361de317c758fbd4993d074b0f858d8bef6dbcd15feb9576
+      EXPECT: 3dbef589dcb1dc3b85a00fd00ef9e6211473b4ff4c338b17ba131aa9414bd316
     steps:
       - name: Check the published build and play a round in Chrome
         run: |
@@ -59,19 +59,21 @@ jobs:
               if(seed===5)assert.match(await p.locator('#hint').innerText(),/실패/)
               else {
                 assert.match(await p.locator('.arrival.tier4 .markLine').innerText(), /각인/)
+                assert.equal(await p.locator('.compareRow').count(),3)
                 await p.locator('.arrival.tier4 .bio').click()
                 await p.locator('.actor[data-id="1"]').click()
                 assert.equal(await p.locator('.arrival').count(),0)
                 await p.click('#party [data-act="unit:1"]')
                 assert.equal(await p.locator('#quick .markLine').count(),2)
-                await p.click('[data-act="pin:1"]')
-                assert.match(await p.locator('#quick').innerText(), /잠금 해제/)
+                assert.equal(await p.locator('[data-act^="pin:"]').count(),0)
                 await p.click('[data-act="clear"]')
               }
               await p.click('#go')
               await p.click('[data-cast="2"]')
               await selected(2)
               await p.click('[data-act="skipBattle"]')
+              await p.click('[data-act="results:3"]')
+              assert.equal(await p.locator('#results .contribution').count(),3)
               await p.click('[data-act="next"]')
               await p.reload()
               assert.match(await p.locator('.round').innerText(),/ROUND 2 /)
