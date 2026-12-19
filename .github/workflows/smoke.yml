@@ -56,13 +56,13 @@ jobs:
       matrix:
         width: [1366, 993, 360, 844]
     steps:
-      - name: Play live SOULBOUND through round 15
+      - name: Play live SOULBOUND through round 40
         env:
           WIDTH: ${{ matrix.width }}
           SITE: https://lozii256.github.io/last-shelter-play/soulbound/
         run: |
           curl -fsS "$SITE" -o game.html
-          echo 'ccab4b57f6741d4e3afd2291f5b138fe82b1179c15e35587ebd02089bfbec08d  game.html' | sha256sum -c -
+          echo '564e72a8b715a4205cc7f263b7eeb1c1d0194d45b3e21353083726c3ee704e56  game.html' | sha256sum -c -
           npm install --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
           export CHROMIUM=$(which google-chrome)
           node --input-type=module <<'JS'
@@ -73,34 +73,53 @@ jobs:
           const page=await browser.newPage({viewport:{width,height},hasTouch:width!==1366,isMobile:width!==1366})
           const errors=[]
           page.on('pageerror',e=>errors.push(e.message))
-          await page.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(8)})
+          await page.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(7);const raf=requestAnimationFrame.bind(window);let offset=0;window.requestAnimationFrame=cb=>raf(t=>cb(t+(offset+=600)))})
           const response=await page.goto(process.env.SITE)
           assert.equal(response.status(),200)
-          assert.match(await page.title(),/v0[.]3 /)
+          assert.match(await page.title(),/v0[.]4 /)
           console.log(page.url(),width,height,await page.title())
           const press=async(action,container='body')=>{
             const target=page.locator(container+' [data-do="'+action+'"]').first()
             await (width===1366?target.click():target.tap())
           }
-          const route=[["draw:0","draw:0","draw:0","select:1","mix","pair:3","commit","select:2","mix","pair:4","commit"],["draw:0","draw:0","select:7","mix","pair:5","commit","select:1","mix","pair:6","commit","select:2","mix","pair:7","commit"],["draw:0","draw:0","select:8","mix","pair:9","commit"],["draw:0","draw:0","draw:0","draw:0","select:11","mix","pair:10","commit","select:8","mix","pair:11","commit","select:13","mix","pair:12","commit"],["draw:1","draw:0","draw:0","select:14","mix","pair:13","commit","draw:0","select:1","mix","pair:14","commit","select:16","mix","pair:15","commit"],["draw:1","draw:0","draw:0","select:19","mix","pair:17","commit","select:2","mix","pair:18","commit","select:16","mix","pair:19","commit"],["draw:2","draw:0","select:22","mix","pair:20","commit","select:8","mix","pair:21","commit"],["draw:0","draw:0","select:24","mix","pair:23","commit","select:24","mix","pair:22","commit","select:16","mix","pair:24","commit"],["draw:2","draw:0"],["draw:0","draw:0","select:27","mix","pair:26","commit"],["draw:3","draw:1","select:30","mix","pair:27","commit","select:1","mix","pair:29","commit","select:25","mix","pair:30","commit"],["draw:0","draw:0","select:31","mix","pair:28","commit"],["draw:0","draw:0","draw:0","select:33","mix","pair:32","commit","draw:0","select:31","mix","pair:33","commit","select:35","mix","pair:34","commit"],["draw:0","draw:0","select:37","mix","pair:36","commit","select:37","mix","pair:35","commit","select:31","mix","pair:37","commit"],["draw:1","draw:0","draw:0","select:40","mix","pair:38","commit","select:40","mix","pair:39","commit"]]
-          for(const [j,ops] of route.entries()){
-            for(const op of ops){
-              const [kind,id]=op.split(':')
-              if(kind==='draw')await press('stone:'+id)
-              if(kind==='select'&&await page.locator('[data-do="'+op+'"]').evaluate(x=>x.classList.contains('active')))continue
-              await press(op)
-              if(kind==='commit'||kind==='draw')await press('close','dialog')
-            }
-            assert(await page.evaluate(()=>{
-              const court=document.querySelector('#court').getBoundingClientRect()
-              const grid=document.querySelector('#grid').getBoundingClientRect()
-              return grid.left>=court.left && grid.right<=court.right && document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight
-            }))
-            await press('go')
-            if(!j)await press('speed:3')
+          const route=[["draw","pick:1","select:1","feed","donor:3","convert","select:1","jobs","path:0","promote:0","close","draw","pick:2","select:2","feed","donor:4","convert","select:2","jobs","path:5","promote:5","close","select:2","jobs","path:5","promote:5","close","draw","pick:0","select:1","feed","donor:5","imprint"],["draw","pick:2","select:1","feed","donor:6","convert","select:1","jobs","path:0","promote:0","close"],["draw","pick:0","draw","pick:1","select:7","feed","donor:8","convert","select:7","jobs","path:0","promote:0","close"],["draw","pick:1","select:7","feed","donor:9","convert","draw","pick:1","select:7","feed","donor:10","convert","select:7","jobs","path:0","promote:0","close"],["draw","pick:1","select:1","feed","donor:11","convert","draw","pick:2","select:1","feed","donor:12","convert"],["draw","pick:1","draw","pick:0","select:13","feed","donor:14","convert","select:13","jobs","path:0","promote:0","close","select:7","place:1","select:1","cell:3","select:13","cell:43"],["draw","pick:0","select:13","feed","donor:15","imprint","draw","pick:2","select:13","feed","donor:16","convert","select:13","jobs","path:0","promote:0","close","select:7","cell:13","select:1","cell:33","select:2","cell:11","select:13","cell:3"],["draw","pick:1","select:13","feed","donor:17","convert","draw","pick:0","select:13","feed","donor:18","convert","select:7","cell:23","select:1","cell:13","select:2","cell:21","select:13","cell:43"],["draw","pick:1","draw","pick:0","select:19","feed","donor:20","convert","select:19","jobs","path:14","promote:14","close","select:19","place:7","select:1","cell:3","select:13","cell:22"],["draw","pick:2","select:19","feed","donor:21","convert","draw","pick:1","select:19","feed","donor:22","convert","select:19","jobs","path:14","promote:14","close","select:19","cell:13","select:1","cell:43","select:2","cell:11","select:13","cell:12"],["bossEvolve","evolve:1","claimevolve:1","draw","pick:2","select:19","feed","donor:23","imprint","draw","pick:1","select:1","feed","donor:24","convert","draw","pick:0","select:13","feed","donor:25","convert","draw","pick:2","select:7","feed","donor:26","imprint","draw","pick:1","select:19","feed","donor:27","imprint","select:19","cell:23","select:7","cell:3","select:2","cell:21","select:13","cell:22"],["draw","pick:0","select:2","feed","donor:28","imprint","draw","pick:0","select:7","feed","donor:29","imprint","select:19","cell:13","select:7","cell:33","select:1","cell:3","select:2","cell:11","select:13","cell:12"],["draw","pick:0","draw","pick:1","select:30","feed","donor:31","convert","select:30","jobs","path:14","promote:14","close","draw","pick:0","select:30","feed","donor:32","convert","select:19","place:30","select:7","place:30","select:1","cell:43","select:2","cell:21","select:13","cell:22","select:30","cell:12"],["draw","pick:2","select:30","feed","donor:33","convert","select:30","jobs","path:14","promote:14","close","draw","pick:1","select:30","feed","donor:34","imprint","select:7","cell:33","select:1","cell:3","select:30","cell:32"],["draw","pick:2","select:30","feed","donor:35","convert","draw","pick:1","select:30","feed","donor:36","convert","draw","pick:1","select:1","feed","donor:37","convert","select:19","cell:13","select:1","cell:43","select:2","cell:11","select:13","cell:12"],["draw","pick:0","select:2","feed","donor:38","convert","draw","pick:0","select:13","feed","donor:39","convert","draw","pick:1","select:7","feed","donor:40","convert","select:19","cell:23","select:7","cell:3","select:2","cell:21","select:13","cell:22","select:30","cell:2"],["draw","pick:0","draw","pick:0","select:41","feed","donor:42","convert","select:41","jobs","path:14","promote:14","close","select:19","place:41","select:7","cell:33","select:1","cell:3","select:2","cell:11","select:13","cell:12","select:30","cell:32","select:41","cell:2"],["draw","pick:1","select:41","feed","donor:43","convert","select:41","jobs","path:14","promote:14","close","draw","pick:2","select:41","feed","donor:44","imprint","draw","pick:0","select:41","feed","donor:45","convert","select:19","cell:23","select:7","cell:13","select:1","cell:43","select:2","cell:21","select:13","cell:22","select:30","cell:12","select:41","cell:42"],["draw","pick:0","select:19","feed","donor:46","convert","draw","pick:0","select:30","feed","donor:47","convert","draw","pick:2","select:1","feed","donor:48","convert","select:7","cell:33","select:1","cell:3","select:30","cell:32","select:41","cell:2"],["draw","pick:1","select:41","feed","donor:49","convert","draw","pick:1","select:7","feed","donor:50","imprint","select:19","cell:13","select:1","cell:43","select:2","cell:11","select:13","cell:12","select:41","cell:42"],["draw","pick:1","select:19","feed","donor:51","convert","draw","pick:1","select:7","feed","donor:52","convert","draw","pick:2","select:2","feed","donor:53","convert","draw","pick:0","select:13","feed","donor:54","convert","draw","pick:0","select:7","feed","donor:55","convert","select:19","cell:23","select:7","cell:3","select:2","cell:21","select:13","cell:22","select:30","cell:2"],["draw","pick:1","select:1","feed","donor:56","convert","draw","pick:1","select:13","feed","donor:57","convert","draw","pick:0","select:41","feed","donor:58","convert","select:19","cell:13","select:7","cell:33","select:1","cell:3","select:2","cell:11","select:13","cell:12","select:30","cell:32","select:41","cell:2"],["draw","pick:1","select:2","feed","donor:59","convert","draw","pick:0","select:7","feed","donor:60","convert","draw","pick:1","select:19","feed","donor:61","imprint","select:19","cell:23","select:7","cell:13","select:1","cell:43","select:2","cell:21","select:13","cell:22","select:30","cell:12","select:41","cell:42"],["draw","pick:0","select:1","feed","donor:62","convert","draw","pick:1","select:7","feed","donor:63","convert","select:7","cell:33","select:1","cell:3","select:30","cell:32","select:41","cell:2"],["draw","pick:1","select:19","feed","donor:64","imprint","draw","pick:1","select:30","feed","donor:65","convert","draw","pick:1","select:41","feed","donor:66","convert","select:19","cell:13","select:1","cell:43","select:2","cell:11","select:13","cell:12","select:41","cell:42"],["draw","pick:1","draw","pick:2","select:67","feed","donor:68","convert","select:67","jobs","path:0","promote:0","close","draw","pick:1","select:67","feed","donor:69","imprint","select:19","place:67","select:7","cell:3","select:67","place:1","select:1","cell:22","select:2","cell:21","select:13","cell:2","select:30","place:41","select:41","cell:20"],["draw","pick:0","select:67","feed","donor:70","convert","draw","pick:0","select:67","feed","donor:71","imprint","select:19","cell:13","select:7","cell:33","select:67","cell:3","select:1","cell:12","select:2","cell:11","select:13","cell:32","select:30","cell:2","select:41","cell:10"],["draw","pick:1","select:67","feed","donor:72","convert","select:67","jobs","path:0","promote:0","close","draw","pick:0","select:67","feed","donor:73","convert","draw","pick:2","select:67","feed","donor:74","convert","select:19","cell:23","select:7","cell:13","select:67","cell:43","select:1","cell:22","select:2","cell:21","select:13","cell:12","select:30","cell:42","select:41","cell:20"],["draw","pick:0","select:67","feed","donor:75","convert","draw","pick:0","select:67","feed","donor:76","convert","draw","pick:0","select:67","feed","donor:77","convert","select:7","cell:33","select:67","cell:3","select:13","cell:32","select:30","cell:2"],["draw","pick:1","select:67","feed","donor:78","convert","draw","pick:0","select:2","feed","donor:79","convert","draw","pick:0","select:7","feed","donor:80","convert","select:19","cell:13","select:67","cell:43","select:1","cell:12","select:2","cell:11","select:30","cell:42","select:41","cell:10"],["draw","pick:1","select:30","feed","donor:81","convert","draw","pick:1","select:13","feed","donor:82","convert","draw","pick:0","select:19","feed","donor:83","convert","draw","pick:2","select:41","feed","donor:84","convert","draw","pick:0","select:67","feed","donor:85","convert","select:19","cell:23","select:7","cell:3","select:1","cell:22","select:2","cell:21","select:13","cell:2","select:41","cell:20"],["draw","pick:0","select:2","feed","donor:86","convert","draw","pick:0","select:7","feed","donor:87","convert","draw","pick:2","select:1","feed","donor:88","convert","select:19","cell:13","select:7","cell:33","select:67","cell:3","select:1","cell:12","select:2","cell:11","select:13","cell:32","select:30","cell:2","select:41","cell:10"],["draw","pick:0","select:19","feed","donor:89","convert","draw","pick:2","select:2","feed","donor:90","convert","draw","pick:2","select:19","feed","donor:91","convert","select:19","cell:23","select:7","cell:13","select:67","cell:43","select:1","cell:22","select:2","cell:21","select:13","cell:12","select:30","cell:42","select:41","cell:20"],["draw","pick:1","select:30","feed","donor:92","convert","draw","pick:0","select:7","feed","donor:93","convert","select:7","cell:33","select:67","cell:3","select:13","cell:32","select:30","cell:2"],["draw","pick:0","select:41","feed","donor:94","convert","draw","pick:0","select:67","feed","donor:95","convert","draw","pick:1","select:1","feed","donor:96","convert","select:19","cell:13","select:67","cell:43","select:1","cell:12","select:2","cell:11","select:30","cell:42","select:41","cell:10"],["draw","pick:0","select:30","feed","donor:97","convert","draw","pick:0","select:41","feed","donor:98","convert","draw","pick:0","select:19","feed","donor:99","convert","select:19","cell:23","select:7","cell:3","select:1","cell:22","select:2","cell:21","select:13","cell:2","select:41","cell:20"],["draw","pick:1","select:67","feed","donor:1000","convert","draw","pick:1","select:2","feed","donor:1001","convert","draw","pick:2","select:7","feed","donor:1002","convert","select:19","cell:13","select:7","cell:33","select:67","cell:3","select:1","cell:12","select:2","cell:11","select:13","cell:32","select:30","cell:2","select:41","cell:10"],["draw","pick:1","select:1","feed","donor:1003","convert","select:19","cell:23","select:7","cell:13","select:67","cell:43","select:1","cell:22","select:2","cell:21","select:13","cell:12","select:30","cell:42","select:41","cell:20"],["draw","pick:2","select:2","feed","donor:1004","convert","draw","pick:1","select:30","feed","donor:1005","convert","draw","pick:1","select:7","feed","donor:1006","convert","select:7","cell:33","select:67","cell:3","select:13","cell:32","select:30","cell:2"],["draw","pick:0","select:41","feed","donor:1007","convert","draw","pick:2","select:67","feed","donor:1008","convert","draw","pick:2","select:1","feed","donor:1009","convert","select:19","cell:13","select:67","cell:43","select:1","cell:12","select:2","cell:11","select:30","cell:42","select:41","cell:10"]]
+          const act=async a=>page.evaluate(a=>{
+            const root=document.querySelector('dialog[open]')||document
+            const el=root.querySelector('[data-do="'+a+'"]')
+            if(!el||el.disabled)throw Error('Unavailable action: '+a)
+            if(!a.startsWith('select:')||!el.classList.contains('active'))el.click()
+          },a)
+          const battle=async()=>{
+            await act('go')
             await page.locator('dialog[open]').waitFor()
             console.log(await page.locator('dialog h2').innerText())
-            if(j<14)await press('next')
+          }
+          await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--undead'))
+          await press('select:1')
+          await press('feed')
+          await press('donor:2','dialog')
+          await press('close','dialog')
+          for(let k=0;k<5;k++){
+            for(let j=0;j<10;j++){
+              await battle()
+              if(await page.locator('[data-do=new]').count())break
+              await act('next')
+            }
+            await act('new')
+          }
+          await press('nodes')
+          for(const n of [0,0,1,1,2])await act('invest:'+n)
+          await act('close')
+          await page.reload()
+          assert.match(await page.locator('[data-do=nodes]').first().innerText(),/5\/5/)
+          for(const [j,ops] of route.entries()){
+            for(const op of ops)await act(op)
+            assert(await page.evaluate(()=>['html','aside','footer'].every(q=>{
+              const el=document.querySelector(q)
+              return el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1
+            })))
+            await battle()
+            if(j<39)await act('next')
             else assert.match(await page.locator('dialog').innerText(),/데모 클리어/)
           }
           assert.deepEqual(errors,[])
