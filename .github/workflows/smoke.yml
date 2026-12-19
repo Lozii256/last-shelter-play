@@ -62,7 +62,7 @@ jobs:
           SITE: https://lozii256.github.io/last-shelter-play/soulbound/
         run: |
           curl -fsS "$SITE" -o game.html
-          echo 'ab1858b7d4e7724e3e12989af337ac1968ce6167742684c721e7e50d3ff8d103  game.html' | sha256sum -c -
+          echo 'ccab4b57f6741d4e3afd2291f5b138fe82b1179c15e35587ebd02089bfbec08d  game.html' | sha256sum -c -
           npm install --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
           export CHROMIUM=$(which google-chrome)
           node --input-type=module <<'JS'
@@ -76,61 +76,31 @@ jobs:
           await page.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(8)})
           const response=await page.goto(process.env.SITE)
           assert.equal(response.status(),200)
-          assert.match(await page.title(),/v0[.]2[.]1/)
+          assert.match(await page.title(),/v0[.]3 /)
           console.log(page.url(),width,height,await page.title())
           const press=async(action,container='body')=>{
             const target=page.locator(container+' [data-do="'+action+'"]').first()
             await (width===1366?target.click():target.tap())
           }
-          const drawer=async want=>{
-            if(width===844 && want!==await page.locator('aside').isVisible())await press('drawer',want?'#round':'aside')
-          }
-          const choices={2:[[1,1100]],3:[[0,1102],[3,2100]],4:[[2,3100]],6:[[0,2101],[4,5100]],9:[[0,2102],[3,6100,8105],[5,7102]],12:[[1,4102,11103],[2,11105,11106],[4,9100,11100]],13:[[0,3103],[6,5101]],15:[[6,7104,14106]]}
-          for(let round=1;round<=15;round++){
-            for(const [unit,...materials] of choices[round]||[]){
-              await drawer(false)
-              if(unit)await press('unit:'+unit,'.party')
-              await drawer(true)
-              for(const [i,id] of materials.entries()){
-                const first=await page.evaluate(id=>{
-                  const inventory=JSON.parse(localStorage.getItem('soul-v01')).souls
-                  const item=inventory.find(m=>m.id===id)
-                  return inventory.find(m=>m.k===item.k&&m.g===item.g).id
-                },id)
-                if(!unit)await press('soul:'+first)
-                else {
-                  if(!i){await press('evolve','aside');await press('clear','dialog')}
-                  await press('mat:'+first,'dialog')
-                }
-              }
-              if(!unit)await press('revive','aside')
-              await press('commit','dialog')
+          const route=[["draw:0","draw:0","draw:0","select:1","mix","pair:3","commit","select:2","mix","pair:4","commit"],["draw:0","draw:0","select:7","mix","pair:5","commit","select:1","mix","pair:6","commit","select:2","mix","pair:7","commit"],["draw:0","draw:0","select:8","mix","pair:9","commit"],["draw:0","draw:0","draw:0","draw:0","select:11","mix","pair:10","commit","select:8","mix","pair:11","commit","select:13","mix","pair:12","commit"],["draw:1","draw:0","draw:0","select:14","mix","pair:13","commit","draw:0","select:1","mix","pair:14","commit","select:16","mix","pair:15","commit"],["draw:1","draw:0","draw:0","select:19","mix","pair:17","commit","select:2","mix","pair:18","commit","select:16","mix","pair:19","commit"],["draw:2","draw:0","select:22","mix","pair:20","commit","select:8","mix","pair:21","commit"],["draw:0","draw:0","select:24","mix","pair:23","commit","select:24","mix","pair:22","commit","select:16","mix","pair:24","commit"],["draw:2","draw:0"],["draw:0","draw:0","select:27","mix","pair:26","commit"],["draw:3","draw:1","select:30","mix","pair:27","commit","select:1","mix","pair:29","commit","select:25","mix","pair:30","commit"],["draw:0","draw:0","select:31","mix","pair:28","commit"],["draw:0","draw:0","draw:0","select:33","mix","pair:32","commit","draw:0","select:31","mix","pair:33","commit","select:35","mix","pair:34","commit"],["draw:0","draw:0","select:37","mix","pair:36","commit","select:37","mix","pair:35","commit","select:31","mix","pair:37","commit"],["draw:1","draw:0","draw:0","select:40","mix","pair:38","commit","select:40","mix","pair:39","commit"]]
+          for(const [j,ops] of route.entries()){
+            for(const op of ops){
+              const [kind,id]=op.split(':')
+              if(kind==='draw')await press('stone:'+id)
+              if(kind==='select'&&await page.locator('[data-do="'+op+'"]').evaluate(x=>x.classList.contains('active')))continue
+              await press(op)
+              if(kind==='commit'||kind==='draw')await press('close','dialog')
             }
-            await drawer(true)
-            const placement=await page.evaluate(()=>{
-              const buttons=[...document.querySelectorAll('#vault .token')]
-              return {height:document.documentElement.scrollHeight,bad:buttons.filter(el=>{
-                el.scrollIntoView({block:'nearest'})
-                const r=el.getBoundingClientRect()
-                return ![.12,.5,.88].every(y=>document.elementFromPoint(r.x+r.width/2,r.y+y*r.height)?.closest('button')===el)
-              }).length}
-            })
-            if(width===993)assert.equal(placement.height,height)
-            if(width===360){
-              assert.equal(placement.height,height)
-              assert(await page.evaluate(()=>{
-                const court=document.querySelector("#court").getBoundingClientRect()
-                const grid=document.querySelector("#grid").getBoundingClientRect()
-                return grid.left>=court.left && grid.right<=court.right && document.querySelector("footer").scrollHeight<=document.querySelector("footer").clientHeight+1
-              }))
-            }
-            assert.equal(placement.bad,0)
-            await drawer(false)
+            assert(await page.evaluate(()=>{
+              const court=document.querySelector('#court').getBoundingClientRect()
+              const grid=document.querySelector('#grid').getBoundingClientRect()
+              return grid.left>=court.left && grid.right<=court.right && document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight
+            }))
             await press('go')
-            if(round===1)await press('speed:3')
+            if(!j)await press('speed:3')
             await page.locator('dialog[open]').waitFor()
-            console.log(await page.locator('dialog h2').first().innerText())
-            if(round<15)await press('next')
+            console.log(await page.locator('dialog h2').innerText())
+            if(j<14)await press('next')
             else assert.match(await page.locator('dialog').innerText(),/데모 클리어/)
           }
           assert.deepEqual(errors,[])
