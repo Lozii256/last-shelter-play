@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     env:
       GAME: https://lozii256.github.io/last-shelter-play/soulbound/v0.7.2-20r/
-      EXPECT: 82a5342355b1e0703ceb092ddd23e107b639966ffde521241d3926d8a47a1777
+      EXPECT: 9f57e9ec23aed48b361de317c758fbd4993d074b0f858d8bef6dbcd15feb9576
     steps:
       - name: Check the published build and play a round in Chrome
         run: |
@@ -36,6 +36,24 @@ jobs:
                 await p.waitForTimeout(4500)
               }
               assert.match(await p.title(),/v0[.]7[.]2/)
+              const selected=async id=>{
+                for(const area of ['#tray','#party','#field .actor']){
+                  const el=p.locator(area+(area.endsWith('.actor')?'':' ')+'.chosen')
+                  assert.equal(await el.count(),1)
+                  assert.equal(await el.getAttribute('data-soldier'),String(id))
+                }
+              }
+              await p.click('.actor[data-id="2"]')
+              await p.click('[data-act="grow:2"]')
+              await selected(2)
+              await p.hover('#tray .choice[data-soldier="1"]')
+              assert.equal(await p.locator('[data-soldier="1"].linked').count(),3)
+              await p.click('#party [data-soldier="1"]')
+              await selected(1)
+              assert.equal(await p.locator('.receiving[data-soldier="2"]').count(),3)
+              await p.keyboard.press('Escape')
+              await p.keyboard.press('Escape')
+              assert.equal(await p.locator('.chosen').count(),0)
               await p.click('.gate')
               await p.waitForFunction(()=>!document.querySelector('#screen').inert)
               if(seed===5)assert.match(await p.locator('#hint').innerText(),/실패/)
@@ -51,6 +69,8 @@ jobs:
                 await p.click('[data-act="clear"]')
               }
               await p.click('#go')
+              await p.click('[data-cast="2"]')
+              await selected(2)
               await p.click('[data-act="skipBattle"]')
               await p.click('[data-act="next"]')
               await p.reload()
