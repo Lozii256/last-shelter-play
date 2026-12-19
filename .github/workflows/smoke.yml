@@ -62,7 +62,7 @@ jobs:
           SITE: https://lozii256.github.io/last-shelter-play/soulbound/
         run: |
           curl -fsS "$SITE" -o game.html
-          echo '2ef721061a5a3f6c3026b3f140325126ceb994ebdad9f4a561570490f115eb72  game.html' | sha256sum -c -
+          echo '5a87e8ad8d4f584c8d96efa9ab1950d7717633fec5b4bc7da6cee794a1bf1a03  game.html' | sha256sum -c -
           npm install --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
           export CHROMIUM=$(which google-chrome)
           node --input-type=module <<'JS'
