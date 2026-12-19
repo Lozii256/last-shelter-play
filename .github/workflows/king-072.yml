@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     env:
       GAME: https://lozii256.github.io/last-shelter-play/soulbound/v0.7.2-20r/
-      EXPECT: e98d48ed872757090e3eaf8e7ec9d920a8cf07ea1969b4e3d00f3843dc1f5db3
+      EXPECT: 82a5342355b1e0703ceb092ddd23e107b639966ffde521241d3926d8a47a1777
     steps:
       - name: Check the published build and play a round in Chrome
         run: |
@@ -40,9 +40,15 @@ jobs:
               await p.waitForFunction(()=>!document.querySelector('#screen').inert)
               if(seed===5)assert.match(await p.locator('#hint').innerText(),/실패/)
               else {
+                assert.match(await p.locator('.arrival.tier4 .markLine').innerText(), /각인/)
                 await p.locator('.arrival.tier4 .bio').click()
                 await p.locator('.actor[data-id="1"]').click()
                 assert.equal(await p.locator('.arrival').count(),0)
+                await p.click('#party [data-act="unit:1"]')
+                assert.equal(await p.locator('#quick .markLine').count(),2)
+                await p.click('[data-act="pin:1"]')
+                assert.match(await p.locator('#quick').innerText(), /잠금 해제/)
+                await p.click('[data-act="clear"]')
               }
               await p.click('#go')
               await p.click('[data-act="skipBattle"]')
