@@ -48,3 +48,71 @@ jobs:
           await browser.close()
           })().catch(e=>{console.error(e);process.exit(1)})
           JS
+  soulbound:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [1366, 360, 844]
+    steps:
+      - name: Play live SOULBOUND through round 15
+        env:
+          WIDTH: ${{ matrix.width }}
+          SITE: https://lozii256.github.io/last-shelter-play/soulbound/
+        run: |
+          curl -fsS "$SITE" -o game.html
+          echo 'd09ec449a5c486fb4cb3cd19ca92c08ea5d417be90ab1ba034bfb76bc454d96a  game.html' | sha256sum -c -
+          npm install --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          export CHROMIUM=$(which google-chrome)
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core'
+          import assert from 'node:assert/strict'
+          const width=+process.env.WIDTH, height=({1366:768,360:800,844:390})[width]
+          const browser=await chromium.launch({executablePath:process.env.CHROMIUM})
+          const page=await browser.newPage({viewport:{width,height},hasTouch:width!==1366,isMobile:width!==1366})
+          const errors=[]
+          page.on('pageerror',e=>errors.push(e.message))
+          await page.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(8)})
+          const response=await page.goto(process.env.SITE)
+          assert.equal(response.status(),200)
+          console.log(page.url(),width,height,await page.title())
+          const press=async(action,container='body')=>{
+            const target=page.locator(container+' [data-do="'+action+'"]').first()
+            await (width===1366?target.click():target.tap())
+          }
+          const drawer=async want=>{
+            if(width===844 && want!==await page.locator('aside').isVisible())await press('drawer',want?'#round':'aside')
+          }
+          const choices={2:[[1,1100]],3:[[0,1102],[3,2100]],4:[[2,3100]],6:[[0,2101],[4,5100]],9:[[0,2102],[3,6100,8105],[5,7102]],12:[[1,4102,11103],[2,11105,11106]],13:[[0,3103],[4,9100,12105],[6,5101]]}
+          for(let round=1;round<=15;round++){
+            for(const [unit,...materials] of choices[round]||[]){
+              await drawer(false)
+              if(unit)await press('unit:'+unit,'.party')
+              await drawer(true)
+              for(const [i,id] of materials.entries()){
+                const first=await page.evaluate(id=>{
+                  const inventory=JSON.parse(localStorage.getItem('soul-v01')).souls
+                  const item=inventory.find(m=>m.id===id)
+                  return inventory.find(m=>m.k===item.k&&m.g===item.g).id
+                },id)
+                if(!unit)await press('soul:'+first)
+                else {
+                  if(!i)await press('evolve','aside')
+                  await press('mat:'+first,'dialog')
+                }
+              }
+              await press(unit?'preview':'revive',unit?'dialog':'aside')
+              await press('commit','dialog')
+            }
+            await drawer(false)
+            await press('go')
+            if(round===1)await press('speed:3')
+            await page.locator('dialog[open]').waitFor()
+            console.log(await page.locator('dialog h2').first().innerText())
+            if(round<15)await press('next')
+            else assert.match(await page.locator('dialog').innerText(),/데모 클리어/)
+          }
+          assert.deepEqual(errors,[])
+          await browser.close()
+          JS
