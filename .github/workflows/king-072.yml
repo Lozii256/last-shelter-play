@@ -1,0 +1,58 @@
+name: Verify public King v0.7.2
+on:
+  push:
+    branches: [verify-king-072]
+permissions: {}
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GAME: https://lozii256.github.io/last-shelter-play/soulbound/v0.7.2-20r/
+      EXPECT: e98d48ed872757090e3eaf8e7ec9d920a8cf07ea1969b4e3d00f3843dc1f5db3
+    steps:
+      - name: Check the published build and play a round in Chrome
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit playwright-core@1.51.1
+          export CHROMIUM=$(which google-chrome)
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core'
+          import assert from 'node:assert/strict'
+          import {createHash} from 'node:crypto'
+          const br=await chromium.launch({executablePath:process.env.CHROMIUM})
+          try {
+            for(const [width,height,seed] of [[1280,720,5],[1920,1080,152]]) {
+              const p=await br.newPage({viewport:{width,height}})
+              p.setDefaultTimeout(15000)
+              const errors=[]
+              p.on('pageerror',e=>errors.push(e.message))
+              await p.addInitScript(n=>{crypto.getRandomValues=a=>a.fill(n)},seed)
+              for(let i=0;i<20;i++){
+                const response=await p.goto(process.env.GAME+(i?'?v='+process.env.EXPECT+'-'+i:''))
+                const hash=createHash('sha256').update(await response.body()).digest('hex')
+                console.log(width,response.status(),hash)
+                if(response.status()===200 && hash===process.env.EXPECT)break
+                assert(i<19)
+                await p.waitForTimeout(4500)
+              }
+              assert.match(await p.title(),/v0[.]7[.]2/)
+              await p.click('.gate')
+              await p.waitForFunction(()=>!document.querySelector('#screen').inert)
+              if(seed===5)assert.match(await p.locator('#hint').innerText(),/실패/)
+              else {
+                await p.locator('.arrival.tier4 .bio').click()
+                await p.locator('.actor[data-id="1"]').click()
+                assert.equal(await p.locator('.arrival').count(),0)
+              }
+              await p.click('#go')
+              await p.click('[data-act="skipBattle"]')
+              await p.click('[data-act="next"]')
+              await p.reload()
+              assert.match(await p.locator('.round').innerText(),/ROUND 2 /)
+              await p.click('[data-act="panel:3"]')
+              assert(await p.locator('.meter').count()>=3)
+              assert.deepEqual(errors,[])
+              await p.close()
+            }
+          }finally{await br.close()}
+          JS
