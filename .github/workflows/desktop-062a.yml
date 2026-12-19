@@ -1,0 +1,66 @@
+name: Verify SOULBOUND v0.6.2a desktop
+on:
+  push:
+    branches: [verify-soulbound-062a]
+permissions: {}
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GAME: https://lozii256.github.io/last-shelter-play/soulbound/v0.6.2a/
+    steps:
+      - name: Check published files and preserve both existing games
+        run: |
+          for i in {1..15}; do
+            curl -fsS "$GAME?build=493076a-$i" -o game.html && echo '54ac37678b04d4846bd1d58f21beb6214f8f4172e0fabbe3462c26d812463f9a  game.html' | sha256sum -c - && break
+            sleep 6
+          done
+          echo '54ac37678b04d4846bd1d58f21beb6214f8f4172e0fabbe3462c26d812463f9a  game.html' | sha256sum -c -
+          curl -fsS https://lozii256.github.io/last-shelter-play/ -o shelter.html
+          echo '14039e90d0c53defd79667408d1561d4d15e084a3a5c4ff1ee868321df3b88c5  shelter.html' | sha256sum -c -
+          curl -fsS https://lozii256.github.io/last-shelter-play/soulbound/ -o soulbound.html
+          echo '5a87e8ad8d4f584c8d96efa9ab1950d7717633fec5b4bc7da6cee794a1bf1a03  soulbound.html' | sha256sum -c -
+      - name: Open live URL and play with mouse in Chrome
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit playwright-core@1.51.1
+          export CHROMIUM=$(which google-chrome)
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core'
+          import assert from 'node:assert/strict'
+          import {createHash} from 'node:crypto'
+          const br = await chromium.launch({executablePath:process.env.CHROMIUM})
+          try {
+            for(const [width,height] of [[1280,720],[1920,1080],[2560,1080]]) {
+              const p=await br.newPage({viewport:{width,height}})
+              p.setDefaultTimeout(12000)
+              const errors=[]
+              p.on('pageerror',e=>errors.push(e.message))
+              await p.addInitScript(()=>{crypto.getRandomValues=a=>a.fill(24)})
+              const response=await p.goto(process.env.GAME)
+              assert.equal(response.status(),200)
+              assert.equal(createHash('sha256').update(await response.body()).digest('hex'),'54ac37678b04d4846bd1d58f21beb6214f8f4172e0fabbe3462c26d812463f9a')
+              assert.match(await p.title(),/v0[.]6[.]2a/)
+              await p.waitForFunction(()=>['--undead','--sheet'].every(k=>document.documentElement.style.getPropertyValue(k)))
+              const click=async a=>{
+                const root=await p.locator('dialog[open]').count()?'dialog[open]':'main'
+                await p.locator(root+' [data-do="'+a+'"]').first().click()
+              }
+              for(const a of ['draw','pick:1','draw','pick:2','select:1','jobs','close','shop','close','affinity:3','close','menu','close']) await click(a)
+              assert.equal(await p.locator('.identity strong').innerText(),'리치')
+              assert.equal(await p.locator('.attributes b').count(),5)
+              assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('main button')].filter(b=>{
+                const r=b.getBoundingClientRect()
+                return r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1||document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==b
+              }).map(b=>b.dataset.do)),[])
+              for(const a of ['go','speed:3','skip'])await click(a)
+              await p.locator('dialog[open]').waitFor()
+              await click('next')
+              await p.reload()
+              assert.match(await p.locator('#round').innerText(),/ROUND 2 /)
+              assert.deepEqual(errors,[])
+              console.log(width,height,'HTTP 200, verified game hash, mouse, round 2 and reload OK')
+              await p.close()
+            }
+          } finally { await br.close() }
+          JS
