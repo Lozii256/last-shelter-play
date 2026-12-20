@@ -1,0 +1,52 @@
+name: Verify public King v0.8.8
+on:
+  push:
+    branches: [verify-king-088]
+permissions: {}
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the published HTML and play the first wave in Chrome
+        run: |
+          npm install --ignore-scripts --no-fund --no-audit playwright-core@1.51.1
+          export CHROMIUM=$(which google-chrome)
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core'
+          import {createHash} from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const base='https://lozii256.github.io/last-shelter-play/soulbound/'
+          const browser=await chromium.launch({executablePath:process.env.CHROMIUM})
+          try {
+            const page=await browser.newPage({viewport:{width:1600,height:900}})
+            const errors=[]
+            page.on('pageerror',e=>errors.push(e.message))
+            const hash=data=>createHash('sha256').update(data).digest('hex')
+            const url=base+'v0.8.8/'
+            for(let i=0;i<16;i++){
+              const r=await page.goto(url)
+              if(r.status()===200){
+                assert.equal(hash(await r.body()),'01cfc739f908f52832b8c7e0c45199d360f98ea13242fc230120c43d92815ba1')
+                break
+              }
+              assert(i<15,'HTTP '+r.status())
+              await page.waitForTimeout(5000)
+            }
+            assert.match(await page.title(),/v0[.]8[.]8/)
+            await page.waitForSelector('#go')
+            assert.match(await page.innerText('.round'),/WAVE 1\b/)
+            await page.click('#go')
+            await page.waitForSelector('#results',{timeout:60000})
+            await page.click('[data-act="next"]')
+            await page.waitForFunction(()=>document.querySelector('.round')?.innerText.includes('WAVE 2'))
+            await page.reload()
+            await page.waitForSelector('#go')
+            assert.match(await page.innerText('.round'),/WAVE 2\b/)
+            assert.deepEqual(errors,[])
+            const old=await page.request.get(base+'v0.7.2-20r/')
+            assert.equal(old.status(),200)
+            assert.equal(hash(await old.body()),'a95d7146b600416c4ece8a47d4d7bd922dd0d75f099d1e715a4246ad96d86af9')
+            console.log('PASS public v0.8.8, wave 1, wave 2 reload and v0.7.2 hash')
+          } finally {await browser.close()}
+          JS
