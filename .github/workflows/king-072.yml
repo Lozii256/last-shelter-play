@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     env:
       GAME: https://lozii256.github.io/last-shelter-play/soulbound/v0.7.2-20r/
-      EXPECT: 3dbef589dcb1dc3b85a00fd00ef9e6211473b4ff4c338b17ba131aa9414bd316
+      EXPECT: b417da8d115d9473f90154dfd8641aba2dffdf06b6b194b21fcecb2e318ee077
     steps:
       - name: Check the published build and play a round in Chrome
         run: |
@@ -68,6 +68,14 @@ jobs:
                 assert.equal(await p.locator('[data-act^="pin:"]').count(),0)
                 await p.click('[data-act="clear"]')
               }
+              await p.click('#shop')
+              assert.equal(await p.locator('.expShop .relic').count(),3)
+              assert.doesNotMatch(await p.locator('.expShop').innerText(),/물약/)
+              const buy=p.locator('.relic button:enabled').first()
+              const gear=await buy.locator('..').locator('strong').innerText()
+              await buy.click()
+              assert.equal(await p.locator('.relic.purchased').count(),1)
+              await p.click('[data-act="back"]')
               await p.click('#go')
               await p.click('[data-cast="2"]')
               await selected(2)
@@ -77,6 +85,9 @@ jobs:
               await p.click('[data-act="next"]')
               await p.reload()
               assert.match(await p.locator('.round').innerText(),/ROUND 2 /)
+              await p.locator('[data-act="ledger"]').first().click()
+              assert((await p.locator('.expLedger').innerText()).includes(gear))
+              await p.click('[data-act="back"]')
               await p.click('[data-act="panel:3"]')
               assert(await p.locator('.meter').count()>=3)
               assert.deepEqual(errors,[])
