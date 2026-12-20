@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     env:
       GAME: https://lozii256.github.io/last-shelter-play/soulbound/v0.7.2-20r/
-      EXPECT: b417da8d115d9473f90154dfd8641aba2dffdf06b6b194b21fcecb2e318ee077
+      EXPECT: a95d7146b600416c4ece8a47d4d7bd922dd0d75f099d1e715a4246ad96d86af9
     steps:
       - name: Check the published build and play a round in Chrome
         run: |
@@ -64,7 +64,7 @@ jobs:
                 await p.locator('.actor[data-id="1"]').click()
                 assert.equal(await p.locator('.arrival').count(),0)
                 await p.click('#party [data-act="unit:1"]')
-                assert.equal(await p.locator('#quick .markLine').count(),2)
+                assert.equal(await p.locator('#quick .markLine').count(),1)
                 assert.equal(await p.locator('[data-act^="pin:"]').count(),0)
                 await p.click('[data-act="clear"]')
               }
@@ -84,12 +84,23 @@ jobs:
               assert.equal(await p.locator('#results .contribution').count(),3)
               await p.click('[data-act="next"]')
               await p.reload()
-              assert.match(await p.locator('.round').innerText(),/ROUND 2 /)
+              assert.match(await p.locator('.round').innerText(),/WAVE 2 /)
               await p.locator('[data-act="ledger"]').first().click()
               assert((await p.locator('.expLedger').innerText()).includes(gear))
               await p.click('[data-act="back"]')
               await p.click('[data-act="panel:3"]')
               assert(await p.locator('.meter').count()>=3)
+              await p.click('#difficulty')
+              assert.equal(await p.locator('.march button').count(),3)
+              const mode=seed===5?0:2
+              await p.click('[data-act="chooseMode:'+mode+'"]')
+              await p.click('[data-act="fresh:0:'+mode+'"]')
+              await p.reload()
+              const s=await p.evaluate(()=>JSON.parse(localStorage.getItem('good-king-20-resonance')).s)
+              assert.equal(s.mode,mode===0?'easy':'hard')
+              assert.equal(s.history.length+s.powers.length+s.relics.length+s.draw,0)
+              assert.equal(s.mp,15)
+              assert.match(await p.locator('.round').innerText(),mode===0?/WAVE 1 *\/ 10/:/WAVE 1 *\/ 30/)
               assert.deepEqual(errors,[])
               await p.close()
             }
